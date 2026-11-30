@@ -55,6 +55,7 @@ func TestLifecycleUpdateContract(t *testing.T) {
 		{"AppendsNotesWithoutReplacingThem", conformance.RunLifecycleUpdateAppendsNotesWithoutReplacingThem},
 		{"ClearsTheNullableMembers", conformance.RunLifecycleUpdateClearsTheNullableMembers},
 		{"ReplacesTheLabelSet", conformance.RunLifecycleUpdateReplacesTheLabelSet},
+		{"RemovesLabelsByPrefix", conformance.RunLifecycleUpdateRemovesLabelsByPrefix},
 		{"ResolvesBothPlanesUnlessRestricted", conformance.RunLifecycleUpdateResolvesBothPlanesUnlessRestricted},
 		{"RefusesUnknownIDsAndActorlessRequests", conformance.RunLifecycleUpdateRefusesUnknownIDsAndActorlessRequests},
 		{"RefusalWritesNoMemberOfThePatch", conformance.RunLifecycleUpdateRefusalWritesNoMemberOfThePatch},
@@ -808,6 +809,9 @@ func TestLeaseReclaimerContract(t *testing.T) {
 		{"RefusesABlankScopeEntry", conformance.RunLeaseReclaimerRefusesABlankScopeEntry},
 		{"AcceptsExactlyTheCap", conformance.RunLeaseReclaimerAcceptsExactlyTheCap},
 		{"DoesNotMutateTheCallerRequest", conformance.RunLeaseReclaimerDoesNotMutateTheCallerRequest},
+		{"DryRunNamesTheRowsAndChangesNothing", conformance.RunLeaseReclaimerDryRunNamesTheRowsAndChangesNothing},
+		{"DryRunRefusesWhereTheSweepRefuses", conformance.RunLeaseReclaimerDryRunRefusesWhereTheSweepRefuses},
+		{"DryRunFiresNoHook", conformance.RunLeaseReclaimerDryRunFiresNoHook},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -555,9 +555,24 @@ func (t *txn) renewLease(rec *issueRecord, actor string) (leaseRenewal, *storage
 // filter selects (issueops.ReclaimExpiredLeasesInTx). A lease another named
 // replica granted is left alone unless filter.AnyReplica.
 func (s *Store) ReclaimExpiredLeases(ctx context.Context, olderThan time.Duration, filter types.ReclaimFilter, actor string) ([]types.ReclaimedLease, error) {
+	return s.reclaimExpiredLeases(ctx, olderThan, filter, actor, false)
+}
+
+// previewExpiredLeases answers what ReclaimExpiredLeases would revert for the
+// same cutoff and filter, and changes nothing: the same scoped snapshot and
+// the same replica guard, then it stops, so no lease is deleted, no row is
+// touched and nothing is recorded, and the rows carry no Revision
+// (issueops.previewExpiredLeasesInTx).
+func (s *Store) previewExpiredLeases(ctx context.Context, olderThan time.Duration, filter types.ReclaimFilter) ([]types.ReclaimedLease, error) {
+	return s.reclaimExpiredLeases(ctx, olderThan, filter, "", true)
+}
+
+// reclaimExpiredLeases is the one body behind both.
+func (s *Store) reclaimExpiredLeases(ctx context.Context, olderThan time.Duration, filter types.ReclaimFilter, actor string, dryRun bool) ([]types.ReclaimedLease, error) {
 	cutoff := nowUTC().Add(-olderThan)
 	var reclaimed []types.ReclaimedLease
 	err := s.run(ctx, func(t *txn) error {
+		reclaimed = nil
 		stale, err := staleLeases(t.kv, cutoff, filter, storageissueops.NodeID(t.ctx))
 		if err != nil {
 			return err
@@ -574,6 +589,10 @@ func (s *Store) ReclaimExpiredLeases(ctx context.Context, olderThan time.Duratio
 				continue
 			}
 			previous := rec.Issue.Assignee
+			if dryRun {
+				reclaimed = append(reclaimed, types.ReclaimedLease{ID: id, PreviousOwner: previous})
+				continue
+			}
 			if err := t.kv.del(leaseKey(id)); err != nil {
 				return fmt.Errorf("reclaim %s: %w", id, err)
 			}
