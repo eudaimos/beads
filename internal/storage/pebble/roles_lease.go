@@ -113,19 +113,26 @@ var _ publicops.LeaseReclaimer = (*leaseReclaimer)(nil)
 
 // Reclaim validates the request and runs the sweep ReclaimExpiredLeases runs,
 // in one transaction, answering an empty non-nil slice when nothing was
-// stale.
+// stale. Under DryRun it runs the same validation and snapshot and changes
+// nothing (issueops.ExecuteReclaimInTx).
 func (l *leaseReclaimer) Reclaim(ctx context.Context, request publicops.ReclaimRequest) (publicops.ReclaimResult, error) {
 	if err := storageissueops.ValidateReclaimRequest(request); err != nil {
 		return publicops.ReclaimResult{}, err
 	}
-	reclaimed, err := l.s.ReclaimExpiredLeases(ctx, request.OlderThan, request.Filter, strings.TrimSpace(request.Actor))
+	var reclaimed []publicops.ReclaimedLease
+	var err error
+	if request.DryRun {
+		reclaimed, err = l.s.previewExpiredLeases(ctx, request.OlderThan, request.Filter)
+	} else {
+		reclaimed, err = l.s.ReclaimExpiredLeases(ctx, request.OlderThan, request.Filter, strings.TrimSpace(request.Actor))
+	}
 	if err != nil {
 		return publicops.ReclaimResult{}, fmt.Errorf("reclaim: %w", err)
 	}
 	if reclaimed == nil {
 		reclaimed = []publicops.ReclaimedLease{}
 	}
-	return publicops.ReclaimResult{Reclaimed: reclaimed}, nil
+	return publicops.ReclaimResult{DryRun: request.DryRun, Reclaimed: reclaimed}, nil
 }
 
 // --- ReadyClaimer -----------------------------------------------------------

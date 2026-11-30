@@ -297,7 +297,7 @@ func (t *txn) lifecycleUpdate(attempt publicops.UpdateRequest, guardTemplate boo
 // reports whether that was a change; a label already held or already absent
 // is not touched and writes no event.
 func (t *txn) applyLabelPatch(current *types.Issue, patch publicops.LabelPatch, actor string) (bool, error) {
-	if !patch.Replace.Set && len(patch.Add) == 0 && len(patch.Remove) == 0 {
+	if !patch.Replace.Set && len(patch.Add) == 0 && len(patch.Remove) == 0 && len(patch.RemovePrefixes) == 0 {
 		return false, nil
 	}
 	existing := map[string]bool{}
@@ -313,6 +313,16 @@ func (t *txn) applyLabelPatch(current *types.Issue, patch publicops.LabelPatch, 
 	for _, label := range patch.Replace.Value {
 		if label != "" {
 			target[label] = true
+		}
+	}
+	// Prefix removal runs on the replaced-or-current set and before Add, so
+	// "drop every state:* value, then add state:b" lands exactly state:b even
+	// when the row already held it, and an unchanged set writes nothing.
+	// Matching is a literal prefix, and an empty prefix matches nothing
+	// (issueops.applyLabelPatch).
+	for label := range target {
+		if hasAnyLabelPrefix(label, patch.RemovePrefixes) {
+			delete(target, label)
 		}
 	}
 	for _, label := range patch.Add {
@@ -341,6 +351,17 @@ func (t *txn) applyLabelPatch(current *types.Issue, patch publicops.LabelPatch, 
 		}
 	}
 	return changed, nil
+}
+
+// hasAnyLabelPrefix reports whether label starts with one of the non-empty
+// prefixes.
+func hasAnyLabelPrefix(label string, prefixes []string) bool {
+	for _, prefix := range prefixes {
+		if prefix != "" && strings.HasPrefix(label, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // applyParentPatch replaces every parent edge of id with the one named (or
